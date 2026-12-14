@@ -47,10 +47,9 @@ export function buildDashboardSummary(records: AnalysisSnapshot[]) {
   };
 }
 
-export function buildGrowthReport(records: AnalysisSnapshot[], period: "week" | "month") {
-  const now = Date.now();
+export function getGrowthReportRange(period: "week" | "month", monthStart?: number, now = Date.now()) {
   const currentStart = period === "month"
-    ? startOfMonth(now)
+    ? monthStart ?? startOfMonth(now)
     : startOfDay(now - 6 * DAY_MS);
   const currentEnd = period === "month"
     ? shiftMonth(currentStart, 1)
@@ -61,6 +60,15 @@ export function buildGrowthReport(records: AnalysisSnapshot[], period: "week" | 
   const days = period === "month"
     ? Math.round((currentEnd - currentStart) / DAY_MS)
     : 7;
+  return { currentStart, currentEnd, previousStart, days };
+}
+
+export function buildGrowthReport(
+  records: AnalysisSnapshot[],
+  period: "week" | "month",
+  range = getGrowthReportRange(period),
+) {
+  const { currentStart, currentEnd, previousStart, days } = range;
   const current = records.filter((item) => item.createdAt >= currentStart && item.createdAt < currentEnd);
   const previous = records.filter((item) => item.createdAt >= previousStart && item.createdAt < currentStart);
   const currentAverages = metricAverages(current);

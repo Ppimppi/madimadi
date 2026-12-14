@@ -7,7 +7,7 @@ import { getCurrentUser, isSameOriginRequest } from "../auth.js";
 import { getHistoryMonthBounds } from "../analysis-history.js";
 import { evaluateSpeechContent, type ContentEvaluation } from "../content-analysis.js";
 import { db } from "../db.js";
-import { buildBadges, buildDashboardSummary, buildGrowthReport } from "../insights.js";
+import { buildBadges, buildDashboardSummary, buildGrowthReport, getGrowthReportRange } from "../insights.js";
 import {
   GeminiConfigurationError,
   GeminiTranscriptionError,
@@ -209,6 +209,18 @@ analysesRouter.get("/report", async (req, res) => {
   const user = await getCurrentUser(req);
   if (!user) return res.status(401).json({ error: "로그인이 필요합니다." });
   const period = singleQueryValue(req.query.period) === "month" ? "month" : "week";
+  if (period === "month") {
+    const bounds = getHistoryMonthBounds(singleQueryValue(req.query.month));
+    const now = Date.now();
+    if (req.query.month !== undefined && (!bounds || bounds.start > now)) {
+      return res.status(400).json({ error: "조회할 연·월이 올바르지 않습니다." });
+    }
+    const range = getGrowthReportRange(period, bounds?.start, now);
+    const records = await selectAnalysisSnapshots()
+      .where(and(eq(analyses.userId, user.id), gte(analyses.createdAt, range.previousStart), lt(analyses.createdAt, range.currentEnd)))
+      .orderBy(desc(analyses.createdAt), desc(analyses.id));
+    return res.json({ report: buildGrowthReport(records, period, range) });
+  }
   const records = await loadAnalysisHistory(user.id);
   return res.json({ report: buildGrowthReport(records, period) });
 });
@@ -221,6 +233,10 @@ analysesRouter.get("/badges", async (req, res) => {
 });
 
 async function loadAnalysisHistory(userId: string) {
+  return selectAnalysisSnapshots().where(eq(analyses.userId, userId)).orderBy(desc(analyses.createdAt)).limit(1_000);
+}
+
+function selectAnalysisSnapshots() {
   return db.select({
     id: analyses.id,
     practiceType: analyses.practiceType,
@@ -232,7 +248,7 @@ async function loadAnalysisHistory(userId: string) {
     score: analyses.score,
     motionMetrics: analyses.motionMetrics,
     createdAt: analyses.createdAt,
-  }).from(analyses).where(eq(analyses.userId, userId)).orderBy(desc(analyses.createdAt)).limit(1_000);
+  }).from(analyses);
 }
 
 async function createAnalysis(input: {
