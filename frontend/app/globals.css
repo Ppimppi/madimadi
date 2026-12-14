@@ -2632,6 +2632,34 @@ div.camera-preview video {
   gap: 10px;
 }
 
+.history-month-picker,
+.history-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  color: #625972;
+  font-size: 13px;
+}
+
+.history-pagination {
+  justify-content: center;
+}
+
+.history-month-picker select,
+.history-pagination button {
+  padding: 7px 12px;
+  border: 1px solid #e9e5f2;
+  border-radius: 8px;
+  background: #fcfbff;
+  color: inherit;
+}
+
+.history-pagination button:disabled {
+  opacity: .5;
+}
+
 .history-item {
   overflow: hidden;
   border: 1px solid #e9e5f2;

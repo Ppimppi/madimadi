@@ -10,53 +10,114 @@ type HistoricalAnalysis = SavedAnalysis & {
 };
 
 export function RecentFeedback({ refreshKey = 0 }: { refreshKey?: number }) {
-  const [items, setItems] = useState<HistoricalAnalysis[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [selection, setSelection] = useState("");
+  const [result, setResult] = useState<{ refreshKey: number; months: string[] | null }>();
 
   useEffect(() => {
-    let active = true;
-    fetch("/api/analyses/recent?limit=5", { cache: "no-store" })
-      .then(async (response) => {
+    const controller = new AbortController();
+    async function loadMonths() {
+      try {
+        const response = await fetch("/api/analyses/history/months", { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error("load_failed");
-        return response.json() as Promise<{ analyses: HistoricalAnalysis[] }>;
-      })
-      .then((body) => {
-        if (active) {
-          setItems(body.analyses);
-          setError("");
-        }
-      })
-      .catch(() => {
-        if (active) setError("지난 피드백을 불러오지 못했습니다.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
+        const { months } = await response.json() as { months: string[] };
+        if (!controller.signal.aborted) setResult({ refreshKey, months });
+      } catch {
+        if (!controller.signal.aborted) setResult({ refreshKey, months: null });
+      }
+    }
+    void loadMonths();
+    return () => controller.abort();
   }, [refreshKey]);
 
+  const months = result?.months ?? [];
+  const month = months.includes(selection) ? selection : months[0];
+  const loadingMonths = result?.refreshKey !== refreshKey;
   return (
     <section className="mm-card recent-analyses mm-feedback-history">
       <div className="mm-card-heading">
         <div><span>HISTORY</span><h2>지난 피드백</h2></div>
-        <small>최근 5개 분석</small>
+        <small>월별 분석 기록</small>
       </div>
       <p className="history-intro">기록을 펼치면 당시 말한 내용과 음성·내용·영상 평가를 다시 볼 수 있어요.</p>
 
-      {loading ? (
-        <div className="history-empty"><span className="mm-loading-dot" />지난 피드백을 불러오는 중입니다…</div>
-      ) : error ? (
-        <div className="history-empty is-error"><MessageCircleWarning />{error}</div>
-      ) : items.length === 0 ? (
+      {loadingMonths && !month ? (
+        <HistoryLoading />
+      ) : result?.months === null ? (
+        <div className="history-empty is-error" role="alert"><MessageCircleWarning />기록이 있는 달을 불러오지 못했습니다.</div>
+      ) : !month ? (
         <div className="history-empty"><History /><span>아직 저장된 분석이 없습니다. 첫 연습을 완료하면 이곳에 피드백이 쌓입니다.</span></div>
       ) : (
-        <div className="history-list">
-          {items.map((item) => <FeedbackItem key={item.id} item={item} />)}
-        </div>
+        <>
+          <label className="history-month-picker">
+            <span>연·월 선택</span>
+            <select value={month} onChange={(event) => setSelection(event.target.value)}>
+              {months.map((value) => {
+                const [year, number] = value.split("-").map(Number);
+                return <option key={value} value={value}>{year}년 {number}월</option>;
+              })}
+            </select>
+          </label>
+          <MonthlyFeedback key={month} month={month} refreshKey={refreshKey} />
+        </>
       )}
     </section>
   );
+}
+
+function MonthlyFeedback({ month, refreshKey }: { month: string; refreshKey: number }) {
+  const [position, setPosition] = useState({ refreshKey, page: 1 });
+  const page = position.refreshKey === refreshKey ? position.page : 1;
+  const [result, setResult] = useState<{
+    page: number;
+    refreshKey: number;
+    data: { analyses: HistoricalAnalysis[]; hasNextPage: boolean } | null;
+  }>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadHistory() {
+      try {
+        const params = new URLSearchParams({ month, page: String(page) });
+        const response = await fetch(`/api/analyses/history?${params}`, { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("load_failed");
+        const data = await response.json() as { analyses: HistoricalAnalysis[]; hasNextPage: boolean };
+        if (!controller.signal.aborted) setResult({ page, refreshKey, data });
+      } catch {
+        if (!controller.signal.aborted) setResult({ page, refreshKey, data: null });
+      }
+    }
+    void loadHistory();
+    return () => controller.abort();
+  }, [month, page, refreshKey]);
+
+  const loading = result?.page !== page || result.refreshKey !== refreshKey;
+
+  return (
+    <div aria-busy={loading}>
+      {loading ? (
+        <HistoryLoading />
+      ) : !result.data ? (
+        <div className="history-empty is-error" role="alert"><MessageCircleWarning />지난 피드백을 불러오지 못했습니다.</div>
+      ) : result.data.analyses.length === 0 ? (
+        <div className="history-empty"><History /><span>이 페이지에 표시할 기록이 없습니다.</span></div>
+      ) : (
+        <div className="history-list">
+          {result.data.analyses.map((item) => <FeedbackItem key={item.id} item={item} />)}
+        </div>
+      )}
+      {(page > 1 || result?.data?.hasNextPage) && (
+        <nav className="history-pagination" aria-label="분석 기록 페이지">
+          <button type="button" disabled={page === 1 || loading} onClick={() => setPosition({ refreshKey, page: page - 1 })}>이전</button>
+          <span aria-current="page">{page}페이지</span>
+          <button type="button" disabled={loading || !result?.data?.hasNextPage} onClick={() => setPosition({ refreshKey, page: page + 1 })}>다음</button>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+function HistoryLoading() {
+  return <div className="history-empty" role="status"><span className="mm-loading-dot" />지난 피드백을 불러오는 중입니다…</div>;
 }
 
 function FeedbackItem({ item }: { item: HistoricalAnalysis }) {

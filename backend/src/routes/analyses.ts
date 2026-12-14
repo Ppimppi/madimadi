@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { raw, Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 
 import { getCurrentUser, isSameOriginRequest } from "../auth.js";
+import { getHistoryMonthBounds } from "../analysis-history.js";
 import { evaluateSpeechContent, type ContentEvaluation } from "../content-analysis.js";
 import { db } from "../db.js";
 import { buildBadges, buildDashboardSummary, buildGrowthReport } from "../insights.js";
@@ -141,7 +142,47 @@ analysesRouter.get("/recent", async (req, res) => {
   const limitValue = singleQueryValue(req.query.limit);
   const requestedLimit = limitValue ? Number(limitValue) : Number.NaN;
   const limit = Number.isInteger(requestedLimit) ? Math.max(1, Math.min(20, requestedLimit)) : 5;
-  const records = await db.select({
+  const records = await selectFeedbackAnalyses()
+    .where(eq(analyses.userId, user.id))
+    .orderBy(desc(analyses.createdAt))
+    .limit(limit);
+
+  return res.json({ analyses: records.map(publicFeedbackAnalysis) });
+});
+
+analysesRouter.get("/history/months", async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return res.status(401).json({ error: "로그인이 필요합니다." });
+  const month = sql<string>`to_char(to_timestamp(${analyses.createdAt} / 1000.0) AT TIME ZONE 'Asia/Seoul', 'YYYY-MM')`;
+  const rows = await db.selectDistinct({ month }).from(analyses)
+    .where(eq(analyses.userId, user.id))
+    .orderBy(desc(month));
+  return res.json({ months: rows.map((row) => row.month) });
+});
+
+analysesRouter.get("/history", async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return res.status(401).json({ error: "로그인이 필요합니다." });
+  const bounds = getHistoryMonthBounds(singleQueryValue(req.query.month));
+  const pageSize = 20;
+  const page = req.query.page === undefined ? 1 : Number(singleQueryValue(req.query.page));
+  const offset = (page - 1) * pageSize;
+  if (!bounds || !Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(offset)) {
+    return res.status(400).json({ error: "조회할 연·월 또는 페이지가 올바르지 않습니다." });
+  }
+  const records = await selectFeedbackAnalyses()
+    .where(and(eq(analyses.userId, user.id), gte(analyses.createdAt, bounds.start), lt(analyses.createdAt, bounds.end)))
+    .orderBy(desc(analyses.createdAt), desc(analyses.id))
+    .limit(pageSize + 1)
+    .offset(offset);
+  return res.json({
+    analyses: records.slice(0, pageSize).map(publicFeedbackAnalysis),
+    hasNextPage: records.length > pageSize,
+  });
+});
+
+function selectFeedbackAnalyses() {
+  return db.select({
     id: analyses.id,
     practiceType: analyses.practiceType,
     transcript: analyses.transcript,
@@ -154,13 +195,8 @@ analysesRouter.get("/recent", async (req, res) => {
     feedback: analyses.feedback,
     motionMetrics: analyses.motionMetrics,
     createdAt: analyses.createdAt,
-  }).from(analyses)
-    .where(eq(analyses.userId, user.id))
-    .orderBy(desc(analyses.createdAt))
-    .limit(limit);
-
-  return res.json({ analyses: records.map(publicFeedbackAnalysis) });
-});
+  }).from(analyses);
+}
 
 analysesRouter.get("/summary", async (req, res) => {
   const user = await getCurrentUser(req);
