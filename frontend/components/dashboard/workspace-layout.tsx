@@ -1,36 +1,28 @@
 import type { ReactNode } from "react";
 
-import { DashboardSidebar, type WorkspacePage } from "@/components/dashboard/sidebar";
+import { SiteHeader, type WorkspacePage } from "@/components/dashboard/sidebar";
 import type { CurrentUser } from "@/lib/workspace";
 
 type WorkspaceLayoutProps = {
   active: WorkspacePage;
   user: CurrentUser;
-  eyebrow: string;
   title: string;
   description: string;
   children: ReactNode;
 };
 
-export function WorkspaceLayout({ active, user, eyebrow, title, description, children }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ active, user, title, description, children }: WorkspaceLayoutProps) {
   return (
-    <main className="mm-shell">
-      <DashboardSidebar active={active} />
-      <section className={`mm-main mm-page-${active}`}>
-        <header className="mm-topbar">
-          <div className="mm-heading">
-            <span>{eyebrow}</span>
-            <h1>{title}</h1>
-            <p>{description}</p>
-          </div>
-          <div className="mm-user-card">
-            <span className="mm-avatar">{user.name.slice(0, 1)}</span>
-            <div><strong>{user.name}</strong><small>{user.email}</small></div>
-          </div>
-        </header>
+    <div className="mm-shell">
+      <SiteHeader active={active} user={user} />
+      <main className={`mm-main mm-page-${active}`}>
+        <div className={["dashboard", "practice", "analysis"].includes(active) ? "mm-heading" : "sr-only"}>
+          <h1>{title}</h1>
+          <p>{description}</p>
+        </div>
         {children}
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CircleUserRound, Info, Languages, LockKeyhole, ShieldCheck, Trash2, UserRoundCog } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
 import { WorkspaceError, WorkspaceLayout, WorkspaceLoading } from "@/components/dashboard/workspace-layout";
@@ -114,32 +114,26 @@ export default function SettingsPage() {
   }
 
   return (
-    <WorkspaceLayout active="settings" user={user} eyebrow="ACCOUNT SETTINGS" title="설정" description="프로필과 연습 목표, 계정 보안을 관리하세요.">
+    <WorkspaceLayout active="settings" user={user} title="설정" description="프로필과 연습 목표, 계정 보안을 관리하세요.">
       {(notice || formError) && <p className={formError ? "mm-form-error mm-global-notice" : "mm-form-success mm-global-notice"}>{formError || notice}</p>}
       <Tabs defaultValue="profile" orientation="vertical" className="mm-settings-layout">
         <TabsList className="mm-settings-nav">
-          <TabsTrigger value="profile"><CircleUserRound />프로필</TabsTrigger>
-          <TabsTrigger value="account"><UserRoundCog />계정</TabsTrigger>
-          <TabsTrigger value="notifications"><Bell />알림 설정</TabsTrigger>
-          <TabsTrigger value="security"><ShieldCheck />보안</TabsTrigger>
-          <TabsTrigger value="language"><Languages />언어</TabsTrigger>
-          <TabsTrigger value="info"><Info />정보</TabsTrigger>
+          <TabsTrigger value="profile"><i className="profile" aria-hidden="true" />프로필</TabsTrigger>
+          <TabsTrigger value="account"><i className="account" aria-hidden="true" />목표 설정</TabsTrigger>
+          <TabsTrigger value="notifications"><i className="notifications" aria-hidden="true" />알림 설정</TabsTrigger>
+          <TabsTrigger value="security"><i className="security" aria-hidden="true" />보안</TabsTrigger>
+          <TabsTrigger value="language"><i className="language" aria-hidden="true" />언어 설정</TabsTrigger>
+          <TabsTrigger value="info"><i className="info" aria-hidden="true" />정보</TabsTrigger>
         </TabsList>
 
         <div className="mm-card mm-settings-panel">
           <TabsContent value="profile">
-            <SettingsHeading icon={CircleUserRound} title="프로필 정보" copy="대시보드에 표시할 정보를 수정합니다." />
+            <SettingsHeading icon="profile" title="프로필 정보" copy="대시보드에 표시할 정보를 수정합니다." />
             <form className="mm-settings-form" onSubmit={updateProfile}>
               <label>이름<Input value={currentName} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={40} required /></label>
               <label>이메일<Input value={user.email} readOnly /><small>로그인에 사용하는 이메일은 현재 변경할 수 없습니다.</small></label>
-              <Button type="submit" disabled={saving}>{saving ? "저장 중…" : "프로필 저장"}</Button>
+              <Button type="submit" disabled={saving}>{saving ? "저장 중…" : "변경 저장"}</Button>
             </form>
-          </TabsContent>
-
-          <TabsContent value="account">
-            <SettingsHeading icon={UserRoundCog} title="연습 목표와 계정" copy="맞춤 추천에 사용할 목표를 선택합니다." />
-            <div className="mm-goal-settings">{GOALS.map((goal) => <label key={goal}><Checkbox checked={currentGoals.includes(goal)} onCheckedChange={(checked) => setGoals((current) => { const base = current ?? user.goals; return checked ? [...new Set([...base, goal])] : base.filter((item) => item !== goal); })} />{goal}</label>)}</div>
-            <Button onClick={() => void updateProfile()} disabled={saving}>목표 저장</Button>
             <div className="mm-danger-zone"><div><strong>회원 탈퇴</strong><p>회원 정보와 모든 분석 기록이 영구적으로 삭제됩니다.</p></div>
               <AlertDialog>
                 <AlertDialogTrigger asChild><Button variant="outline"><Trash2 />회원 탈퇴</Button></AlertDialogTrigger>
@@ -152,13 +146,19 @@ export default function SettingsPage() {
             </div>
           </TabsContent>
 
+          <TabsContent value="account">
+            <SettingsHeading icon="account" title="목표 설정" copy="맞춤 추천에 사용할 목표를 선택합니다." />
+            <div className="mm-goal-settings">{GOALS.map((goal) => <label key={goal}><Checkbox checked={currentGoals.includes(goal)} onCheckedChange={(checked) => setGoals((current) => { const base = current ?? user.goals; return checked ? [...new Set([...base, goal])] : base.filter((item) => item !== goal); })} />{goal}</label>)}</div>
+            <Button onClick={() => void updateProfile()} disabled={saving}>목표 저장</Button>
+          </TabsContent>
+
           <TabsContent value="notifications">
-            <SettingsHeading icon={Bell} title="알림 설정" copy="현재 브라우저에서 받을 연습 알림을 관리합니다." />
+            <SettingsHeading icon="notifications" title="알림 설정" copy="현재 브라우저에서 받을 연습 알림을 관리합니다." />
             <div className="mm-setting-rows"><label><div><strong>연습 알림</strong><small>꾸준한 연습을 위한 안내를 표시합니다.</small></div><Switch checked={notifications} onCheckedChange={(checked) => saveNotifications("notifications", checked)} /></label><label><div><strong>주간 리포트 알림</strong><small>새로운 주간 리포트가 준비되면 알려줍니다.</small></div><Switch checked={weeklyReport} onCheckedChange={(checked) => saveNotifications("weekly", checked)} /></label></div>
           </TabsContent>
 
           <TabsContent value="security">
-            <SettingsHeading icon={LockKeyhole} title="비밀번호 변경" copy="일반 이메일 계정의 비밀번호를 변경합니다." />
+            <SettingsHeading icon="security" title="비밀번호 변경" copy="일반 이메일 계정의 비밀번호를 변경합니다." />
             <form className="mm-settings-form" onSubmit={changePassword}>
               <label>현재 비밀번호<Input name="currentPassword" type="password" autoComplete="current-password" required /></label>
               <label>새 비밀번호<Input name="newPassword" type="password" autoComplete="new-password" minLength={8} required /><small>8자 이상 입력해주세요.</small></label>
@@ -168,13 +168,13 @@ export default function SettingsPage() {
           </TabsContent>
 
           <TabsContent value="language">
-            <SettingsHeading icon={Languages} title="언어" copy="마디마디에서 사용할 표시 언어입니다." />
+            <SettingsHeading icon="language" title="언어 설정" copy="마디마디에서 사용할 표시 언어입니다." />
             <label className="mm-language-card"><input type="radio" checked readOnly /><span><strong>한국어</strong><small>현재 지원되는 언어</small></span></label>
             <p className="mm-muted-note">다른 언어의 음성 분석과 화면 번역은 추후 지원할 예정입니다.</p>
           </TabsContent>
 
           <TabsContent value="info">
-            <SettingsHeading icon={Info} title="서비스 정보" copy="현재 사용 중인 마디마디 버전입니다." />
+            <SettingsHeading icon="info" title="서비스 정보" copy="현재 사용 중인 마디마디 버전입니다." />
             <dl className="mm-info-list"><div><dt>서비스</dt><dd>마디마디 AI 말하기 코칭</dd></div><div><dt>버전</dt><dd>2.1 Motion</dd></div><div><dt>음성 분석</dt><dd>Google Gemini</dd></div><div><dt>영상 분석</dt><dd>Google MediaPipe 브라우저 처리</dd></div><div><dt>분석 기록</dt><dd>회원 계정에 안전하게 저장</dd></div></dl>
           </TabsContent>
         </div>
@@ -183,6 +183,6 @@ export default function SettingsPage() {
   );
 }
 
-function SettingsHeading({ icon: Icon, title, copy }: { icon: typeof CircleUserRound; title: string; copy: string }) {
-  return <div className="mm-settings-heading"><span><Icon /></span><div><h2>{title}</h2><p>{copy}</p></div></div>;
+function SettingsHeading({ icon, title, copy }: { icon: string; title: string; copy: string }) {
+  return <div className="mm-settings-heading"><span className={icon} aria-hidden="true" /><div><h2>{title}</h2><p>{copy}</p></div></div>;
 }

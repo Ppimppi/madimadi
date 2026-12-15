@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import type { CurrentUser } from "@/lib/workspace";
 
-export function useCurrentUser() {
+export function useCurrentUser(requireLogin = true) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -14,7 +14,7 @@ export function useCurrentUser() {
     fetch("/api/auth/me", { cache: "no-store" })
       .then(async (response) => {
         if (response.status === 401) {
-          window.location.replace("/login");
+          if (requireLogin) window.location.replace("/login");
           return null;
         }
         if (!response.ok) throw new Error("load_failed");
@@ -30,7 +30,7 @@ export function useCurrentUser() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, []);
+  }, [requireLogin]);
 
   return { user, setUser, loading, error };
 }

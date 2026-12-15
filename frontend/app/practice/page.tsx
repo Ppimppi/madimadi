@@ -1,7 +1,7 @@
 "use client";
 
 import { BriefcaseBusiness, MessageCircle, Mic2, Presentation, RefreshCw, UsersRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { WorkspaceError, WorkspaceLayout, WorkspaceLoading } from "@/components/dashboard/workspace-layout";
 import { PracticeRecorder, type RecorderStatus } from "@/components/practice/practice-recorder";
@@ -32,7 +32,7 @@ const practiceModes: Record<PracticeType, {
 }> = {
   "자유 말하기": {
     icon: Mic2,
-    label: "자유 연습",
+    label: "자유 말하기",
     defaultQuestion: "원하는 주제로 30초 이상 자유롭게 말해보세요.",
     defaultTips: ["평소 말투 그대로 이야기하면 습관을 더 정확히 확인할 수 있어요.", "카메라를 켜면 시선·자세·표정도 함께 분석합니다."],
   },
@@ -81,6 +81,12 @@ export default function PracticePage() {
   const recentCategoriesRef = useRef<Partial<Record<ScenarioMode, string[]>>>({});
   const requestNumberRef = useRef(0);
   const requestControllerRef = useRef<AbortController | null>(null);
+
+  const openInterview = useEffectEvent(() => changeMode("면접"));
+  useEffect(() => {
+    if (!user || new URLSearchParams(window.location.search).get("mode") !== "interview") return;
+    openInterview();
+  }, [user]);
 
   useEffect(() => () => {
     requestNumberRef.current += 1;
@@ -179,12 +185,12 @@ export default function PracticePage() {
   }
 
   return (
-    <WorkspaceLayout active="analysis" user={user} eyebrow="AI SPEAKING PRACTICE" title="말하기 연습·분석" description="상황을 고르고 말하면 추임새, 내용 적합성, 시선·자세·표정을 한 번에 분석합니다.">
+    <WorkspaceLayout active={mode === "자유 말하기" ? "analysis" : "practice"} user={user} title="말하기 연습·분석" description="상황을 고르고 말하면 추임새, 내용 적합성, 시선·자세·표정을 한 번에 분석합니다.">
       <Tabs value={mode} onValueChange={changeMode} className="mm-scenario-tabs">
         <TabsList className="mm-mode-tabs">
           {(Object.keys(practiceModes) as PracticeType[]).map((key) => {
             const Icon = practiceModes[key].icon;
-            return <TabsTrigger key={key} value={key}><Icon />{practiceModes[key].label}</TabsTrigger>;
+            return <TabsTrigger key={key} value={key} disabled={questionLocked && mode !== key}><Icon />{practiceModes[key].label}</TabsTrigger>;
           })}
         </TabsList>
       </Tabs>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -21,7 +21,6 @@ type GrowthReport = {
   daily: DailyAnalysisPoint[];
   recent: AnalysisSummaryItem[];
 };
-type BadgeItem = { id: string; title: string; description: string; target: number; unit: string; progress: number; earned: boolean; earnedAt: number | null };
 const seoulMonth = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", timeZone: "Asia/Seoul" });
 
 function monthLabel(value: string) {
@@ -40,7 +39,6 @@ export default function ReportPage() {
   const monthQuery = period === "month" ? `&month=${month}` : "";
   const request = `period=${period}${monthQuery}`;
   const [result, setResult] = useState<{ request: string; report: GrowthReport | null }>();
-  const [badges, setBadges] = useState<BadgeItem[]>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -53,12 +51,6 @@ export default function ReportPage() {
       }).catch(() => {
         if (!controller.signal.aborted) setMonthList(null);
       });
-    fetch("/api/analyses/badges", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const { badges } = await response.json() as { badges: BadgeItem[] };
-        if (!controller.signal.aborted) setBadges(badges);
-      }).catch(() => {});
     return () => controller.abort();
   }, [user]);
 
@@ -81,10 +73,9 @@ export default function ReportPage() {
 
   const periodLabel = period === "week" ? "이번 주" : monthLabel(month);
   const months = [...new Set([currentMonth, ...(monthList ?? [])])].filter((value) => value <= currentMonth).sort().reverse();
-  const earnedBadges = badges.filter((badge) => badge.earned).slice(0, 3);
 
   return (
-    <WorkspaceLayout active="report" user={user} eyebrow="GROWTH REPORT" title="성장 리포트" description="저장된 분석 기록을 비교해 말하기 습관의 변화를 보여드립니다.">
+    <WorkspaceLayout active="report" user={user} title="성장 리포트" description="저장된 분석 기록을 비교해 말하기 습관의 변화를 보여드립니다.">
       <Tabs value={period} onValueChange={(value) => setPeriod(value as Period)} className="mm-report-tabs">
         <TabsList className="mm-period-tabs"><TabsTrigger value="week">주간 리포트</TabsTrigger><TabsTrigger value="month">월간 리포트</TabsTrigger></TabsList>
       </Tabs>
@@ -106,15 +97,6 @@ export default function ReportPage() {
       ) : !result.report ? (
         <section className="mm-card mm-empty-copy mm-report-empty" role="alert">성장 리포트를 불러오지 못했습니다.</section>
       ) : <ReportDetails report={result.report} periodLabel={periodLabel} />}
-
-      <section className="mm-card mm-report-badges">
-        <div className="mm-card-heading"><div><span>전체 기간의 성취</span><h2>획득한 배지</h2></div><a href="/badges">전체 배지 보기</a></div>
-        {earnedBadges.length > 0 ? (
-          <div className="mm-earned-row">{earnedBadges.map((badge, index) => <article key={badge.id}><span className={`mm-mini-medal medal-${index % 3}`}><Award /></span><div><strong>{badge.title}</strong><small>{badge.description}</small></div></article>)}</div>
-        ) : (
-          <div className="mm-empty-copy"><Award /><span>획득한 배지가 여기에 표시됩니다.</span></div>
-        )}
-      </section>
     </WorkspaceLayout>
   );
 }
@@ -128,7 +110,7 @@ function ReportDetails({ report, periodLabel }: { report: GrowthReport; periodLa
   return (
     <>
       <section className="mm-card mm-report-summary">
-        <span><Sparkles /> {periodLabel} 요약</span>
+        <span><i className="madi-calendar" aria-hidden="true" /> {periodLabel} 요약</span>
         <h2>{headline}</h2>
         <div className="mm-comparison-grid">
           <Comparison label="평균 점수" previous={report.previousAverages.score} current={report.averages.score} unit="점" hasPrevious={report.previousCount > 0} hasCurrent={report.count > 0} />
@@ -139,8 +121,8 @@ function ReportDetails({ report, periodLabel }: { report: GrowthReport; periodLa
 
       {report.count > 0 ? (
         <section className="mm-chart-grid mm-report-charts">
-          <ReportChart title="말버릇 횟수 변화" data={report.daily} dataKey="fillerCount" color="#f08a72" unit="회" />
-          <ReportChart title="말하기 점수 추이" data={report.daily} dataKey="score" color="#6552ed" unit="점" domain={[0, 100]} />
+          <ReportChart title="말버릇 횟수 변화" data={report.daily} dataKey="fillerCount" color="#f4512a" unit="회" />
+          <ReportChart title="말하기 점수 흐름" data={report.daily} dataKey="score" color="#6552ed" unit="점" domain={[0, 100]} />
         </section>
       ) : (
         <section className="mm-card mm-empty-copy mm-report-empty"><Sparkles /><span>{periodLabel} 분석 기록이 아직 없습니다. 연습을 완료하면 변화 그래프가 표시됩니다.</span></section>
@@ -152,14 +134,25 @@ function ReportDetails({ report, periodLabel }: { report: GrowthReport; periodLa
 
 function Comparison({ label, previous, current, unit, reverse = false, hasPrevious, hasCurrent }: { label: string; previous: number; current: number; unit: string; reverse?: boolean; hasPrevious: boolean; hasCurrent: boolean }) {
   const comparable = hasPrevious && hasCurrent;
-  const improved = comparable && (reverse ? current < previous : current > previous);
-  const changeCopy = !hasCurrent
-    ? "이번 기간 기록 없음"
-    : !hasPrevious
-      ? "이전 기록 없음"
-      : `${Math.abs(current - previous)}${unit} 변화`;
+  const change = current - previous;
+  const direction = change > 0 ? "up" : "down";
+  const changeCopy = !hasCurrent ? "이번 기간 기록 없음"
+    : !hasPrevious ? "이전 기록 없음"
+    : !change ? "이전과 같아요"
+    : reverse ? (change < 0 ? "횟수가 줄어들었어요" : "횟수가 늘었어요")
+    : unit === "점" ? (change > 0 ? "점수가 올랐어요" : "점수가 내려갔어요")
+    : change > 0 ? "속도가 빨라졌어요" : "속도가 느려졌어요";
+
   return (
-    <article><span>{label}</span><strong>{hasPrevious ? previous : "—"}<small>{hasPrevious ? unit : ""}</small><i>→</i>{hasCurrent ? current : "—"}<small>{hasCurrent ? unit : ""}</small></strong><em className={improved ? "is-positive" : ""}>{improved ? <TrendingUp /> : <TrendingDown />}{changeCopy}</em></article>
+    <article>
+      <span>{label}</span>
+      <strong>
+        <span>{hasPrevious ? previous : "—"}{hasPrevious && <small>{unit}</small>}</span>
+        <i aria-label="에서" />
+        <span>{hasCurrent ? current : "—"}{hasCurrent && <small>{unit}</small>}</span>
+      </strong>
+      <em>{comparable && change !== 0 && <i className={direction} aria-hidden="true" />}{changeCopy}</em>
+    </article>
   );
 }
 
@@ -171,10 +164,10 @@ function ReportChart({ title, data, dataKey, color, unit, domain }: { title: str
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 10, right: 10, left: -24, bottom: 0 }}>
             <CartesianGrid stroke="#eeeafa" vertical={false} />
-            <XAxis dataKey="label" interval="preserveStartEnd" axisLine={false} tickLine={false} tick={{ fill: "#8b879b", fontSize: 11 }} />
-            <YAxis domain={domain} axisLine={false} tickLine={false} tick={{ fill: "#aaa5b5", fontSize: 11 }} />
+            <XAxis dataKey="label" interval="preserveStartEnd" axisLine={false} tickLine={false} tick={{ fill: "#8b879b", fontSize: 14 }} />
+            <YAxis domain={domain} axisLine={false} tickLine={false} tick={{ fill: "#aaa5b5", fontSize: 14 }} />
             <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e7e2f8" }} formatter={(value) => [`${value}${unit}`, title]} />
-            <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={3} dot={{ r: 3, fill: color, strokeWidth: 0 }} connectNulls />
+            <Line type={dataKey === "score" ? "linear" : "monotone"} dataKey={dataKey} stroke={color} strokeWidth={3} dot={dataKey === "score" && data.filter(point => point.score != null).length < 2 ? { r: 4, fill: color } : false} connectNulls />
           </LineChart>
         </ResponsiveContainer>
       </div>

@@ -1,6 +1,5 @@
 "use client";
 
-import { Bot, Gauge, Mic2, Send, Sparkles, Wind } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { WorkspaceError, WorkspaceLayout, WorkspaceLoading } from "@/components/dashboard/workspace-layout";
@@ -36,19 +35,20 @@ export default function CoachPage() {
   useEffect(() => {
     if (!user) return;
     window.localStorage.setItem(`madimadi-coach-${user.id}`, JSON.stringify(messages.slice(-20)));
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    const chat = endRef.current?.parentElement;
+    if (chat) chat.scrollTop = chat.scrollHeight;
   }, [messages, user]);
 
   const training = useMemo(() => {
     const latest = summary?.recent[0];
     return [
-      { icon: Wind, title: "호흡 훈련", copy: "복식 호흡으로 긴장 완화" },
+      { icon: "breath", title: "호흡 훈련", copy: "복식 호흡으로 긴장 완화" },
       latest && latest.speakingRate > 160
-        ? { icon: Gauge, title: "속도 조절 훈련", copy: "문장 끝에서 한 박자 쉬기" }
-        : { icon: Gauge, title: "속도 조절 훈련", copy: "안정적인 말하기 리듬 만들기" },
+        ? { icon: "speed", title: "속도 조절 훈련", copy: "문장 끝에서 한 박자 쉬기" }
+        : { icon: "speed", title: "속도 조절 훈련", copy: "안정적인 말하기 리듬 만들기" },
       latest && latest.fillerCount > 0
-        ? { icon: Mic2, title: "말버릇 대체 훈련", copy: `최근 추임새 ${latest.fillerCount}회 줄이기` }
-        : { icon: Mic2, title: "자신감 훈련", copy: "첫 문장을 또렷하게 시작하기" },
+        ? { icon: "voice", title: "말버릇 대체 훈련", copy: `최근 추임새 ${latest.fillerCount}회 줄이기` }
+        : { icon: "voice", title: "자신감 훈련", copy: "첫 문장을 또렷하게 시작하기" },
     ];
   }, [summary]);
 
@@ -86,18 +86,18 @@ export default function CoachPage() {
   }
 
   return (
-    <WorkspaceLayout active="coach" user={user} eyebrow="AI SPEECH COACH" title="AI 코치" description="최근 분석 기록을 이해하는 Gemini 코치에게 구체적인 연습 방법을 물어보세요.">
+    <WorkspaceLayout active="coach" user={user} title="AI 코치" description="최근 분석 기록을 이해하는 Gemini 코치에게 구체적인 연습 방법을 물어보세요.">
       <section className="mm-coach-layout">
         <article className="mm-card mm-chat-card">
-          <div className="mm-chat-head"><span className="mm-bot-avatar"><Bot /></span><div><strong>마디 코치</strong><small><i />최근 분석 기록 연결됨</small></div></div>
+          <div className="mm-chat-head"><span className="mm-bot-avatar"></span><div><strong>마디 코치</strong><small>{summary?.recent.length ? <><i />최근 분석 기록 연결됨</> : "말하기 고민을 편하게 물어보세요"}</small></div></div>
           <div className="mm-chat-messages" aria-live="polite">
             {messages.map((message) => (
               <div key={message.id} className={`mm-message ${message.role}`}>
-                {message.role === "assistant" && <span><Bot /></span>}
+                {message.role === "assistant" && <span></span>}
                 <p>{message.content}</p>
               </div>
             ))}
-            {sending && <div className="mm-message assistant"><span><Bot /></span><p className="mm-typing"><i /><i /><i /></p></div>}
+            {sending && <div className="mm-message assistant"><span></span><p className="mm-typing"><i /><i /><i /></p></div>}
             <div ref={endRef} />
           </div>
           <div className="mm-quick-questions">
@@ -105,15 +105,16 @@ export default function CoachPage() {
           </div>
           <form className="mm-chat-form" onSubmit={sendMessage}>
             <Textarea value={input} onChange={(event) => setInput(event.target.value.slice(0, 500))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="메시지를 입력하세요…" aria-label="AI 코치에게 보낼 메시지" />
-            <Button type="submit" disabled={!input.trim() || sending} aria-label="메시지 보내기"><Send /></Button>
+            <Button type="submit" disabled={!input.trim() || sending} aria-label="메시지 보내기"><i aria-hidden="true" /></Button>
           </form>
           {sendError && <p className="mm-form-error" role="alert">{sendError}</p>}
         </article>
 
         <aside className="mm-card mm-training-card">
-          <span><Sparkles /> 개인 맞춤 훈련</span>
+          <span>개인 맞춤 훈련</span>
           <h2>지금 필요한 연습</h2>
-          <div>{training.map((item) => { const Icon = item.icon; return <article key={item.title}><Icon /><div><strong>{item.title}</strong><small>{item.copy}</small></div></article>; })}</div>
+          <p>최근 연습을 바탕으로 추천하는 훈련이에요.</p>
+          <div>{training.map((item) => <article key={item.title}><i className={item.icon} aria-hidden="true" /><div><strong>{item.title}</strong><small>{item.copy}</small></div></article>)}</div>
           <Button asChild><a href="/practice">훈련 시작하기</a></Button>
         </aside>
       </section>

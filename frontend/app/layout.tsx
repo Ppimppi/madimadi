@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./workspace.css";
+import "./madi.css";
 
 export const metadata: Metadata = {
   title: "마디마디 | AI 말하기 코칭",
@@ -23,5 +24,3 @@ export default function RootLayout({
     </html>
   );
 }
-
-// Vercel 최신 버 배포

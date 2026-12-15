@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarCheck2, Flame, Mic2, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, CalendarCheck2, TrendingDown, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -38,7 +38,7 @@ export default function DashboardPage() {
   const chartData = summary.daily;
 
   return (
-    <WorkspaceLayout active="dashboard" user={user} eyebrow="MY SPEECH DASHBOARD" title={`안녕하세요, ${user.name}님!`} description="이번 주 말하기 흐름과 오늘의 연습을 한눈에 확인하세요.">
+    <WorkspaceLayout active="dashboard" user={user} title={`안녕하세요, ${user.name}님!`} description="이번 주 말하기 흐름과 오늘의 연습을 한눈에 확인하세요.">
       <section className="mm-dashboard-lead">
         <article className="mm-card mm-today-score">
           <span>오늘의 말하기 점수</span>
@@ -50,24 +50,24 @@ export default function DashboardPage() {
         </article>
         <article className="mm-card mm-weekly-challenge">
           <div>
-            <span><Sparkles /> 주간 연습</span>
+            <span>주간 연습</span>
             <h2>{firstGoal}에 도전해보세요!</h2>
             <p>60초 동안 핵심부터 말하고, AI 분석으로 바로 확인해보세요.</p>
             <Button asChild><a href="/practice">연습 시작하기 <ArrowRight /></a></Button>
           </div>
-          <div className="mm-sound-figure" aria-hidden="true">
-            <div className="mm-sound-bars is-left">{[28, 52, 74].map((height, index) => <i key={index} style={{ height }} />)}</div>
-            <span className="mm-sound-mic"><Mic2 /></span>
-            <div className="mm-sound-bars is-right">{[74, 52, 28].map((height, index) => <i key={index} style={{ height }} />)}</div>
-          </div>
+          <a className="madi-play" href="/practice" aria-label="말하기 연습 시작">
+            <span aria-hidden="true"><i /><i /><i /></span>
+            <b aria-hidden="true" />
+            <span aria-hidden="true"><i /><i /><i /></span>
+          </a>
         </article>
       </section>
 
       <section className="mm-stat-grid">
-        <article className="mm-card"><span><Mic2 />총 녹음 횟수</span><strong>{summary.totalCount}<small>회</small></strong></article>
-        <article className="mm-card"><span><Sparkles />이번 주 평균 점수</span><strong>{summary.weeklyAverageScore || "—"}<small>{summary.weeklyAverageScore ? "점" : ""}</small></strong></article>
-        <article className="mm-card"><span><TrendingDown />이번 주 추임새</span><strong>{summary.weeklyFillerCount}<small>회</small></strong></article>
-        <article className="mm-card"><span><Flame />연속 연습일</span><strong>{summary.currentStreak}<small>일</small></strong></article>
+        <article className="mm-card"><span>총 녹음 횟수<i aria-hidden="true" className="madi-icon feedback" /></span><strong>{summary.totalCount}<small>회</small></strong></article>
+        <article className="mm-card"><span>이번 주 평균 점수<i aria-hidden="true" className="madi-icon growth" /></span><strong>{summary.weeklyAverageScore || "—"}<small>{summary.weeklyAverageScore ? "점" : ""}</small></strong></article>
+        <article className="mm-card"><span>이번 주 추임새<i aria-hidden="true" className="madi-icon analysis" /></span><strong>{summary.weeklyFillerCount}<small>회</small></strong></article>
+        <article className="mm-card"><span>연속 연습일<i aria-hidden="true" className="madi-icon situations" /></span><strong>{summary.currentStreak}<small>일</small></strong></article>
       </section>
 
       <section className="mm-chart-grid">
@@ -77,8 +77,8 @@ export default function DashboardPage() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 10, right: 10, left: -24, bottom: 0 }}>
                 <CartesianGrid stroke="#eeeafa" vertical={false} />
-                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#8b879b", fontSize: 12 }} />
-                <YAxis domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fill: "#aaa5b5", fontSize: 11 }} />
+                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#8b879b", fontSize: 14 }} />
+                <YAxis domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fill: "#aaa5b5", fontSize: 14 }} />
                 <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e7e2f8" }} formatter={(value) => [`${value}점`, "평균 점수"]} />
                 <Line type="monotone" dataKey="score" stroke="#6552ed" strokeWidth={3} dot={{ r: 4, fill: "#6552ed", strokeWidth: 0 }} connectNulls />
               </LineChart>
@@ -91,8 +91,8 @@ export default function DashboardPage() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 10, right: 10, left: -24, bottom: 0 }}>
                 <CartesianGrid stroke="#eeeafa" vertical={false} />
-                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#8b879b", fontSize: 12 }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: "#aaa5b5", fontSize: 11 }} />
+                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#8b879b", fontSize: 14 }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fill: "#aaa5b5", fontSize: 14 }} />
                 <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e7e2f8" }} formatter={(value) => [`${value} 어절/분`, "평균 속도"]} />
                 <Bar dataKey="speakingRate" fill="#8b7cf6" radius={[6, 6, 0, 0]} maxBarSize={34} />
               </BarChart>
